@@ -118,7 +118,7 @@ const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const K='staffguard_v2';
 /* === À CONFIGURER === */
 const CLIENT_ID='1579980801897013432';            // ID de ton application Discord (vide = mode démo)
-const MANAGER_IDS=[1446146295528947775];          // IDs Discord autorisés à devenir manager (vide = tous, avec le code)
+const MANAGER_IDS=[];          // IDs Discord autorisés à devenir manager (vide = tous, avec le code)
 const DEF_CODE='jaja1236***49R'; // code manager par défaut, modifiable dans Réglages
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function codeForm(){openM(`<h3>Accès manager</h3><form id="kf"><label for="kc">Code d’accès</label><input type="password" id="kc" required autocomplete="off"><div class="row"><button type="button" class="btn" data-a="close">Annuler</button><button class="btn p">Valider</button></div></form>`)}
