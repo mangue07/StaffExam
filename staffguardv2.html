@@ -117,6 +117,7 @@ h1,h2,h3,.logo{font-weight:700}
 const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const K='staffguard_v2';
+const MOUSE_DELAY=1200; // millisecondes avant qu’une souris sortie de la fenêtre compte comme alerte
 /* === Supabase === */
 const SUPABASE_URL='https://tdrwzihdpzvgolmrnoao.supabase.co';
 const SUPABASE_KEY='sb_publishable_qKuAI1PnCUjdcXdaEpSitw_f-2-wGq3';
@@ -146,9 +147,8 @@ const mapResult=r=>({...r,t:r.time_s||0,at:r.created_at?new Date(r.created_at).t
 async function loadCloud(){
   const {data:{session},error:se}=await db.auth.getSession();if(se)throw se;
   const u=session?.user;if(!u){S.user=null;render();return}const oldrbx=S.user?.rbx||'';
-  const ident=(u.identities||[]).find(x=>x.provider==='discord'),meta={...(u.user_metadata||{}),...(ident?.identity_data||{})};
-  const discordId=meta.provider_id||meta.sub||ident?.id||u.id;
-  S.user={tag:meta.global_name||meta.custom_claims?.global_name||meta.full_name||meta.name||meta.username||u.email||'Discord',did:discordId,rbx:oldrbx,role:'staff',color:'#5865F2',img:meta.avatar_url||meta.picture||(meta.avatar?`https://cdn.discordapp.com/avatars/${discordId}/${meta.avatar}.png?size=64`:'')};
+  const ident=(u.identities||[]).find(x=>x.provider==='discord'),meta=ident?.identity_data||u.user_metadata||{};
+  S.user={tag:meta.global_name||meta.name||meta.username||u.email||'Discord',did:ident?.id||meta.sub||u.id,rbx:oldrbx,role:'staff',color:'#5865F2',img:meta.avatar?`https://cdn.discordapp.com/avatars/${ident?.id||meta.sub}/${meta.avatar}.png?size=64`:''};
   const [mr,cr,qr]=await Promise.all([db.rpc('is_manager'),db.from('config').select('*').eq('id',1).single(),db.from('questions').select('*').order('pos')]);
   if(mr.error)throw mr.error;if(cr.error)throw cr.error;if(qr.error)throw qr.error;
   S.user.role=mr.data?'admin':'staff';S.cfg={title:cr.data.title,qdur:cr.data.qdur,warns:cr.data.warns,pass:cr.data.pass,fs:cr.data.fs,shuffle:cr.data.shuffle,lock:cr.data.lock,review:cr.data.review};
@@ -225,7 +225,7 @@ ${r.note?`<p class="m">Motif : ${E(r.note)}</p>`:''}
 ${c.review&&r.status!=='dq'?`<section class="card"><h3>Correction</h3>${r.detail.map(d=>`<div class="rv ${d.ok?'ok':'bd'}"><b>${E(d.q)}</b><br>Ta réponse : ${E(d.a)}${d.ok?'':`<br>Bonne réponse : ${E(d.c)}`}</div>`).join('')}</section>`:''}`}
   return`<section class="card"><h1>${E(c.title)}</h1>
 <p>${S.qs.length} questions · ${c.qdur} s par question · réussite à partir de ${c.pass} %</p>
-<ul><li>Chaque question a son propre chrono : une fois le temps écoulé, la réponse est comptée fausse, et tu ne peux pas revenir en arrière.</li><li>Au-delà de ${c.warns} avertissement${c.warns>1?'s':''}, l’examen est annulé.</li>${c.fs?'<li>Le plein écran est requis.</li>':''}<li>Changer d’onglet, perdre le focus ou recharger la page compte comme une alerte.</li>${c.lock?'<li>Copier, coller et clic droit sont bloqués.</li>':''}</ul>
+<ul><li>Chaque question a son propre chrono : une fois le temps écoulé, la réponse est comptée fausse, et tu ne peux pas revenir en arrière.</li><li>Au-delà de ${c.warns} avertissement${c.warns>1?'s':''}, l’examen est annulé.</li>${c.fs?'<li>Le plein écran est requis.</li>':''}<li>Changer d’onglet, perdre le focus ou recharger la page compte comme une alerte.</li><li>Sur ordinateur, garde la souris dans la fenêtre : la laisser dehors plus d’une seconde compte aussi comme une alerte.</li>${c.lock?'<li>Copier, coller et clic droit sont bloqués.</li>':''}</ul>
 <div class="row"><button class="btn p" data-a="start">Commencer l’examen</button></div></section>`}
 
 function rows(){const q=S.q.toLowerCase();
@@ -301,6 +301,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();
   if(act()&&S.cfg.lock&&(((e.ctrlKey||e.metaKey)&&'cvxuspa'.includes(e.key.toLowerCase()))||e.key==='F12'||e.key==='PrintScreen'))e.preventDefault()});
 
 /* ---------- Anti-cheat ---------- */
+/* Souris hors de la fenêtre (ordinateur uniquement) : alerte si elle reste dehors plus de MOUSE_DELAY ms */
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){let mt;const h=document.documentElement;
+  h.addEventListener('mouseleave',()=>{if(!act())return;clearTimeout(mt);mt=setTimeout(()=>flag('Souris sortie de la fenêtre'),MOUSE_DELAY)});
+  h.addEventListener('mouseenter',()=>clearTimeout(mt))}
 document.addEventListener('visibilitychange',()=>document.hidden&&act()&&flag('Changement d’onglet ou fenêtre réduite'));
 addEventListener('blur',()=>act()&&flag('Perte de focus de la fenêtre'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn&&act()){fsOn=false;flag('Sortie du plein écran')}});
